@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Payroll Dashboard</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+body {
+    background: linear-gradient(to right, #fff7ed, #ffedd5);
+    padding: 40px 20px;
+}
+
+.container {
+    width: 650px;
+    margin: auto;
+    background: #1e293b;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,.3);
+    color: white;
+}
+
+h1 {
+    text-align: center;
+    margin-bottom: 25px;
+    color: #f97316;
+}
+
+label {
+    display: block;
+    margin-top: 12px;
+    font-size: 14px;
+    color: #cbd5e1;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin-top: 5px;
+    margin-bottom: 5px;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    background: #334155;
+    color: white;
+    font-size: 15px;
+}
+
+input::placeholder {
+    color: #94a3b8;
+}
+
+.btn-primary {
+    padding: 14px;
+    width: 100%;
+    border: none;
+    background: #f97316;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 8px;
+    margin-top: 15px;
+    transition: background 0.3s ease;
+}
+
+.btn-primary:hover {
+    background: #ea580c;
+}
+
+.controls-panel {
+    margin-top: 20px;
+    padding: 15px;
+    background: #334155;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.controls-panel p {
+    font-size: 13px;
+    color: #cbd5e1;
+    margin-bottom: 10px;
+}
+
+.btn-step {
+    margin: 5px;
+    padding: 10px 12px;
+    border: none;
+    background: #475569;
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: bold;
+    transition: all 0.3s ease;
+}
+
+.btn-step:hover {
+    background: #64748b;
+}
+
+.result {
+    margin-top: 25px;
+    padding: 20px;
+    background: #f8fafc;
+    border-radius: 10px;
+    color: #0f172a;
+    display: none;
+}
+
+.tracker-card {
+    font-size: 16px;
+    padding: 12px;
+    margin: 10px 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: white;
+    text-align: left;
+    transition: all 0.3s ease;
+}
+
+.highlight {
+    color: #ea580c;
+    margin-bottom: 15px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    background: white;
+}
+
+table, th, td {
+    border: 1px solid #cbd5e1;
+}
+
+th, td {
+    padding: 10px;
+    text-align: center;
+}
+
+th {
+    background: #f1f5f9;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+    <h1 id="title">Payroll Calculator</h1>
+
+    <form id="googleForm" onsubmit="event.preventDefault(); computePayroll();">
+        <label for="empName">Employee Profile</label>
+        <input type="text" id="empName" name="empName" placeholder="Employee Name" required>
+
+        <label for="hours">Attendance</label>
+        <input type="number" id="hours" name="hours" placeholder="Hours Worked" required>
+
+        <label for="rate">Compensation Rate</label>
+        <input type="number" id="rate" name="rate" placeholder="Hourly Rate (₱)" required>
+
+        <label for="status">Employment Status</label>
+        <select id="status" name="status">
+            <option value="Regular">Regular</option>
+            <option value="Contractual">Contractual</option>
+            <option value="Part-Time">Part-Time</option>
+        </select>
+
+        <button type="submit" class="btn-primary">Compute & Submit Payroll</button>
+    </form>
+
+    <div class="controls-panel">
+        <p><strong>DOM Interaction Live Controls:</strong></p>
+        <button class="btn-step" onclick="updateTitleColor()">1. Update Header (ID)</button>
+        <button class="btn-step" onclick="alertTableRows()">2. Inspect Breakdown (Class)</button>
+        <button class="btn-step" onclick="highlightInputs()">3. Highlight Form (Tag)</button>
+        <button class="btn-step" onclick="applyBonusVoucher()">4. Apply Voucher (Name)</button>
+        <button class="btn-step" onclick="resetForm()">Reset Tracker</button>
+    </div>
+
+    <div class="result" id="output">
+        <h2 id="payroll-heading" class="highlight">Employee Payroll Summary</h2>
+        
+        <p id="status-card" class="tracker-card">
+            <strong>📍 Processing Status:</strong> Ready for calculations.
+        </p>
+
+        <div id="table-container"></div>
+
+        <p name="promo-section" class="tracker-card" style="margin-top: 15px;">
+            <strong>🎁 Voucher:</strong> No operational bonuses applied yet.
+        </p>
+    </div>
+
+</div>
+
+<script>
+const scriptURL = 'https://script.google.com/macros/s/AKfycbx96LBfBoyukxRhln39EhjfxSpS9hzgK-HSVfLOxtKtkhy3EMBOh1J7zBOG91YtCT_a/exec';
+
+let currentNetPay = 0;
+let baseGross = 0;
+
+function computePayroll(){
+    let name = document.getElementById("empName").value;
+    let hours = document.getElementById("hours").value;
+    let rate = document.getElementById("rate").value;
+    let status = document.getElementById("status").value;
+
+    if(name == "" || hours == "" || rate == ""){
+        alert("Please complete all input fields.");
+        return;
+    }
+
+    baseGross = hours * rate;
+    let tax = 0;
+
+    if(baseGross >= 50000)      tax = baseGross * .20;
+    else if(baseGross >= 30000) tax = baseGross * .15;
+    else                        tax = baseGross * .10;
+
+    let allowance = 0;
+    if(status == "Regular")          allowance = 3000;
+    else if(status == "Contractual") allowance = 1500;
+    else                             allowance = 500;
+
+    currentNetPay = (baseGross - tax) + allowance;
+
+    let resultDiv = document.getElementById("output");
+    resultDiv.style.display = "block";
+
+    document.querySelector("#title").textContent = "Payroll Successfully Computed";
+
+    let tableContainer = document.getElementById("table-container");
+    tableContainer.innerHTML = `
+        <table class="payroll-table">
+            <tr>
+                <th>Description</th>
+                <th>Value</th>
+            </tr>
+            <tr class="table-row-item">
+                <td>Employee Name</td>
+                <td>${name}</td>
+            </tr>
+            <tr class="table-row-item">
+                <td>Employment Type</td>
+                <td>${status}</td>
+            </tr>
+            <tr class="table-row-item">
+                <td>Gross Pay</td>
+                <td>₱${baseGross.toFixed(2)}</td>
+            </tr>
+            <tr class="table-row-item">
+                <td>Withholding Tax</td>
+                <td>- ₱${tax.toFixed(2)}</td>
+            </tr>
+            <tr class="table-row-item">
+                <td>Allowance Benefits</td>
+                <td>+ ₱${allowance.toFixed(2)}</td>
+            </tr>
+            <tr class="table-row-item" id="net-pay-row">
+                <td><strong>Final Net Pay</strong></td>
+                <td id="net-pay-display"><strong>₱${currentNetPay.toFixed(2)}</strong></td>
+            </tr>
+        </table>
+    `;
+
+    let statusCard = document.getElementById("status-card");
+    statusCard.innerHTML = "<strong>📍 Status:</strong> Sending data to Google Sheets...";
+    statusCard.style.backgroundColor = "#fef08a";
+    statusCard.style.color = "#854d0e";
+
+    const formElement = document.getElementById('googleForm');
+    
+    fetch(scriptURL, { 
+        method: 'POST', 
+        body: new FormData(formElement)
+    })
+    .then(response => {
+        statusCard.innerHTML = "<strong>📍 Status:</strong> Net calculations complete and successfully saved to Google Sheets! 📑";
+        statusCard.style.backgroundColor = "#dcfce7";
+        statusCard.style.color = "#166534";
+    })
+    .catch(error => {
+        console.error('Error!', error.message);
+        statusCard.innerHTML = "<strong>⚠️ Status:</strong> Payroll computed locally, but failed to save to Sheets.";
+        statusCard.style.backgroundColor = "#fee2e2";
+        statusCard.style.color = "#991b1b";
+    });
+}
+
+function updateTitleColor() {
+    let element = document.getElementById("title");
+    element.style.color = "#38bdf8"; 
+    
+    let subHeading = document.getElementById("payroll-heading");
+    if(subHeading) {
+        subHeading.textContent = "Employee Payroll Verified ✓";
+        subHeading.style.color = "#2563eb";
+    }
+}
+
+function alertTableRows() {
+    let elements = document.getElementsByClassName("table-row-item");
+    if(elements.length === 0) {
+        alert("Please click 'Compute Payroll' first to generate row classes!");
+        return;
+    }
+    for (let i = 0; i < elements.length; i++) {
+        if (i % 2 === 0) {
+            elements[i].style.backgroundColor = "#f1f5f9";
+            elements[i].style.color = "#0f172a";
+        } else {
+            elements[i].style.backgroundColor = "#e2e8f0";
+        }
+    }
+}
+
+function highlightInputs() {
+    let tags = document.getElementsByTagName("input");
+    for(let i = 0; i < tags.length; i++) {
+        tags[i].style.backgroundColor = "#fef08a"; 
+        tags[i].style.color = "#1e293b";
+        tags[i].style.fontWeight = "bold";
+    }
+}
+
+function applyBonusVoucher() {
+    let namedElements = document.getElementsByName("promo-section");
+    let netDisplay = document.getElementById("net-pay-display");
+
+    if(!netDisplay) {
+        alert("Compute payroll first before calculating modern voucher changes.");
+        return;
+    }
+
+    let freshBonusNet = currentNetPay + 1000;
+    
+    namedElements[0].innerHTML = "<strong>🎁 Voucher:</strong> ₱1,000.00 Operational Reward Applied!";
+    namedElements[0].style.backgroundColor = "#dbeafe";
+    namedElements[0].style.color = "#1e40af";
+    namedElements[0].style.fontStyle = "italic";
+    namedElements[0].style.fontWeight = "bold";
+
+    netDisplay.innerHTML = `<strong>₱${freshBonusNet.toFixed(2)} *</strong>`;
+    netDisplay.style.color = "#2563eb";
+}
+
+function resetForm() {
+    location.reload();
+}
+</script>
+
+</body>
+</html>
